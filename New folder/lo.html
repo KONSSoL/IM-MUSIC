@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TYPE/SOUL — Quiet Server Finder</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0b0f1a; color: #fff; padding: 20px; }
+    .btn { background: #6ea8ff; border: none; padding: 10px; border-radius: 8px; cursor: pointer; margin: 5px; }
+    .btn:hover { background: #5b93e0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { padding: 10px; border-bottom: 1px solid #444; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>TYPE/SOUL — Quiet Server Finder</h1>
+  <div>
+    <button class="btn" onclick="findQuietServers('Soul Society')">Soul Society</button>
+    <button class="btn" onclick="findQuietServers('Hueco Mundo')">Hueco Mundo</button>
+    <button class="btn" onclick="findQuietServers('Karakura Town')">Karakura Town</button>
+    <button class="btn" onclick="findQuietServers('Fake Karakura Town')">Fake Karakura Town</button>
+  </div>
+  <div>
+    <label>Max Players: <input type="number" id="maxPlayers" value="10" min="1" max="30"></label>
+  </div>
+  <table>
+    <thead>
+      <tr><th>#</th><th>Area</th><th>Players</th><th>Join Link</th></tr>
+    </thead>
+    <tbody id="tbody">
+      <tr><td colspan="4">No results yet.</td></tr>
+    </tbody>
+  </table>
+
+<script>
+const PLACE_ID = 14067600077;
+const API_BASE = `https://games.roblox.com/v1/games/${PLACE_ID}/servers/Public`;
+const CORS_PROXY = 'https://api.allorigins.win/raw?url='; // free CORS proxy
+
+async function fetchPage(cursor = null) {
+  const params = new URLSearchParams({ sortOrder: 'Asc', limit: '100' });
+  if (cursor) params.set('cursor', cursor);
+  const url = `${CORS_PROXY}${encodeURIComponent(`${API_BASE}?${params.toString()}`)}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`API error ${res.status}`);
+  return res.json();
+}
+
+async function findQuietServers(area) {
+  const maxPlayers = Number(document.getElementById('maxPlayers').value);
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = `<tr><td colspan="4">Searching...</td></tr>`;
+  const picked = [];
+  try {
+    let cursor = null;
+    let safety = 0;
+    while (picked.length < 10 && safety < 20) {
+      safety++;
+      const page = await fetchPage(cursor);
+      for (const s of page.data) {
+        if (s.playing <= maxPlayers) {
+          picked.push(s);
+          if (picked.length >= 10) break;
+        }
+      }
+      if (!page.nextPageCursor) break;
+      cursor = page.nextPageCursor;
+    }
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="4">Error: ${err.message}</td></tr>`;
+    return;
+  }
+
+  if (!picked.length) {
+    tbody.innerHTML = `<tr><td colspan="4">No quiet servers found.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = '';
+  picked.forEach((sv, i) => {
+    const link = `https://www.roblox.com/games/${PLACE_ID}/TYPE-SOUL?gameInstanceId=${sv.id}`;
+    tbody.innerHTML += `<tr><td>${i+1}</td><td>${area}</td><td>${sv.playing}</td><td><a href="${link}" target="_blank">Join</a></td></tr>`;
+  });
+}
+</script>
+</body>
+</html>
